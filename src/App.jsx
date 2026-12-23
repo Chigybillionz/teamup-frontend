@@ -36,6 +36,7 @@ const Reminders = lazy(() => import("./pages/ProjectWorkspace/screens/Reminders/
 const ProjectUpdates = lazy(() => import("./pages/ProjectWorkspace/screens/ProjectUpdates/ProjectUpdates"));
 const Milestones = lazy(() => import("./pages/ProjectWorkspace/screens/Milestones/Milestones"));
 const Settings = lazy(() => import("./pages/Settings/Settings"));
+const HelpContact = lazy(() => import("./pages/Settings/HelpContact/HelpContact"));
 const SharingPrivacy = lazy(() => import("./pages/SharingPrivacy/SharingPrivacy"));
 const AccountDeletion = lazy(() => import("./pages/Settings/AccountDeletion"));
 const Notifications = lazy(() => import("./pages/Notifications/Notifications"));
@@ -57,6 +58,7 @@ function App() {
 
       <Route element={<ProtectedRoute />}>
         <Route path="/profile/setup" element={<RequiredProfile />} />
+        <Route path="/settings/help-contact" element={<HelpContact />} />
         <Route element={<AppLayout />}>
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/discover" element={<DiscoverProjects />} />
