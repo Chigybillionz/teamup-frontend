@@ -215,7 +215,7 @@ function HelpContact() {
               Help &amp; Contact
             </NavLink>
             <span className={styles.navLink} aria-disabled="true">
-              Project Billing
+              <span className={styles.projectPrefix}>Project </span>Billing
             </span>
           </nav>
         </aside>
