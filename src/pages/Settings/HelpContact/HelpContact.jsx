@@ -4,6 +4,7 @@ import Button from "../../../components/Button";
 import Input from "../../../components/Input";
 import Logo from "../../../components/Logo";
 import Textarea from "../../../components/Textarea";
+import useSimulatedAction from "../../../hooks/useSimulatedAction";
 import { getMyProfile } from "../../../services/dashboardService";
 import styles from "./HelpContact.module.css";
 
@@ -36,26 +37,20 @@ function validateForm({ name, email, message }) {
   return errors;
 }
 
-function buildMailtoUrl(form, activeTab) {
-  const subject =
-    activeTab === "issue" ? "TeamUp issue report" : "TeamUp support request";
-  const body = [
-    `Name: ${form.name.trim()}`,
-    `Email: ${form.email.trim()}`,
-    "",
-    form.message.trim(),
-  ].join("\n");
-
-  return `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-}
-
 function HelpContact() {
   const [user, setUser] = useState(DEFAULT_PROFILE);
   const [activeTab, setActiveTab] = useState("contact");
   const [form, setForm] = useState({ ...DEFAULT_PROFILE, message: "" });
   const [errors, setErrors] = useState({});
   const [copyStatus, setCopyStatus] = useState("idle");
-  const [submitStatus, setSubmitStatus] = useState("idle");
+  const {
+    status: submitStatus,
+    run: submitRequest,
+    reset: resetSubmission,
+  } = useSimulatedAction();
+  const isSubmitting = submitStatus === "saving";
+  const isSubmitted = submitStatus === "done";
+  const submitFailed = submitStatus === "failed";
 
   useEffect(() => {
     if (!import.meta.env.VITE_API_URL) return undefined;
@@ -91,7 +86,7 @@ function HelpContact() {
     const { name, value } = event.target;
     setForm((current) => ({ ...current, [name]: value }));
     setErrors((current) => ({ ...current, [name]: "" }));
-    setSubmitStatus("idle");
+    if (submitFailed) resetSubmission();
   }
 
   async function handleCopyEmail() {
@@ -115,14 +110,20 @@ function HelpContact() {
       return;
     }
 
-    window.location.assign(buildMailtoUrl(form, activeTab));
-    setSubmitStatus("opened");
+    // No support API is available yet; use the shared mock action flow.
+    submitRequest();
   }
 
   function handleSampleDetails() {
-    setForm(SAMPLE_DETAILS);
+    setForm({ ...SAMPLE_DETAILS });
     setErrors({});
-    setSubmitStatus("idle");
+    resetSubmission();
+  }
+
+  function handleAnotherMessage() {
+    resetSubmission();
+    setErrors({});
+    setForm((current) => ({ ...current, message: "" }));
   }
 
   return (
@@ -222,6 +223,20 @@ function HelpContact() {
               role="tabpanel"
               aria-labelledby={activeTab === "contact" ? "contact-support-tab" : "report-issue-tab"}
             >
+              {isSubmitted && (
+                <div className={styles.successNotice} role="status">
+                  <h3 className={styles.successHeading}>Message sent</h3>
+                  <p className={styles.successText}>
+                    We&apos;ll follow up at {form.email}.
+                  </p>
+                </div>
+              )}
+              {submitFailed && (
+                <p className={styles.submitError} role="alert">
+                  We couldn&apos;t send your message. Try again or email TeamUp
+                  directly.
+                </p>
+              )}
               <h2 className={styles.formHeading} id="help-form-heading">
                 How can we help?
               </h2>
@@ -240,6 +255,7 @@ function HelpContact() {
                     required
                     error={errors.name}
                     autoComplete="name"
+                    disabled={isSubmitting || isSubmitted}
                   />
                   <Input
                     id="email"
@@ -251,6 +267,7 @@ function HelpContact() {
                     required
                     error={errors.email}
                     autoComplete="email"
+                    disabled={isSubmitting || isSubmitted}
                   />
                 </div>
 
@@ -259,30 +276,42 @@ function HelpContact() {
                     id="message"
                     label="Message Body"
                     name="message"
-                    value={form.message}
+                    value={isSubmitted ? "" : form.message}
                     onChange={handleFieldChange}
                     placeholder="Share what you need help with..."
                     required
                     error={errors.message}
                     rows={3}
+                    disabled={isSubmitting || isSubmitted}
                   />
                 </div>
 
                 <div className={styles.formActions}>
-                  <button
-                    className={styles.sampleButton}
-                    type="button"
-                    onClick={handleSampleDetails}
-                  >
-                    Use sample details
-                  </button>
-                  <Button type="submit">Submit</Button>
+                  {isSubmitted ? (
+                    <Button type="button" onClick={handleAnotherMessage}>
+                      Send another message
+                    </Button>
+                  ) : (
+                    <>
+                      {!form.message.trim() && (
+                        <button
+                          className={styles.sampleButton}
+                          type="button"
+                          onClick={handleSampleDetails}
+                        >
+                          Use sample details
+                        </button>
+                      )}
+                      <Button
+                        type="submit"
+                        loading={isSubmitting}
+                        loadingText="Submitting..."
+                      >
+                        Submit
+                      </Button>
+                    </>
+                  )}
                 </div>
-                <p className={styles.submitMessage} aria-live="polite">
-                  {submitStatus === "opened"
-                    ? "Your email app should open with your support request."
-                    : ""}
-                </p>
               </form>
             </div>
           </section>

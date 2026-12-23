@@ -277,6 +277,14 @@
   height: 42px;
 }
 
+.fields input:disabled,
+.messageField textarea:disabled {
+  background: var(--color-card);
+  color: var(--color-navy);
+  cursor: default;
+  opacity: 1;
+}
+
 .messageField {
   margin-top: 12px;
 }
@@ -317,15 +325,36 @@
   font-size: 13px;
 }
 
-.submitMessage {
-  min-height: 0;
-  margin: 0;
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-helper);
+.successNotice {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 16px;
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
+  background: var(--color-purple-light);
+  color: var(--color-purple);
 }
 
-.submitMessage:not(:empty) {
-  margin-top: 8px;
+.successHeading,
+.successText {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.successHeading {
+  font-weight: 600;
+}
+
+.submitError {
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
+  background: var(--color-red-light);
+  color: var(--color-red);
+  font-size: 13px;
+  line-height: 1.5;
 }
 
 .visuallyHidden {
