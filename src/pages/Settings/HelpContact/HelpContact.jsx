@@ -10,17 +10,21 @@ import styles from "./HelpContact.module.css";
 
 const SUPPORT_EMAIL = "teamupsupport1@gmail.com";
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const FIELD_ORDER = ["name", "email", "message"];
 const DEFAULT_PROFILE = {
   name: "Ada Okafor",
   email: "ada.okafor@example.com",
 };
-const SAMPLE_DETAILS = {
+const CONTACT_SAMPLE = {
   ...DEFAULT_PROFILE,
   message: "I need help with my TeamUp account.",
 };
+const ISSUE_SAMPLE = {
+  ...DEFAULT_PROFILE,
+  category: "Bug Report",
+  details: "My project list stays blank after I switch to the Active filter.",
+};
 
-function validateForm({ name, email, message }) {
+function validateIdentity({ name, email }) {
   const errors = {};
   const trimmedEmail = email.trim();
 
@@ -30,27 +34,48 @@ function validateForm({ name, email, message }) {
   } else if (!EMAIL_PATTERN.test(trimmedEmail)) {
     errors.email = "Enter a valid email address.";
   }
-  if (!message.trim()) {
+
+  return errors;
+}
+
+function validateContactForm(form) {
+  const errors = validateIdentity(form);
+  if (!form.message.trim()) {
     errors.message = "Enter your message before submitting.";
   }
+  return errors;
+}
 
+function validateIssueForm(form) {
+  const errors = validateIdentity(form);
+  if (!form.details.trim()) {
+    errors.details = "Enter your message before submitting.";
+  }
   return errors;
 }
 
 function HelpContact() {
   const [user, setUser] = useState(DEFAULT_PROFILE);
   const [activeTab, setActiveTab] = useState("contact");
-  const [form, setForm] = useState({ ...DEFAULT_PROFILE, message: "" });
-  const [errors, setErrors] = useState({});
+  const [contactForm, setContactForm] = useState({ ...DEFAULT_PROFILE, message: "" });
+  const [issueForm, setIssueForm] = useState({
+    ...DEFAULT_PROFILE,
+    category: "Bug Report",
+    details: "",
+  });
+  const [contactErrors, setContactErrors] = useState({});
+  const [issueErrors, setIssueErrors] = useState({});
   const [copyStatus, setCopyStatus] = useState("idle");
-  const {
-    status: submitStatus,
-    run: submitRequest,
-    reset: resetSubmission,
-  } = useSimulatedAction();
-  const isSubmitting = submitStatus === "saving";
-  const isSubmitted = submitStatus === "done";
-  const submitFailed = submitStatus === "failed";
+  const contactSubmission = useSimulatedAction();
+  const issueSubmission = useSimulatedAction();
+
+  const isIssueReport = activeTab === "issue";
+  const activeForm = isIssueReport ? issueForm : contactForm;
+  const activeErrors = isIssueReport ? issueErrors : contactErrors;
+  const activeSubmission = isIssueReport ? issueSubmission : contactSubmission;
+  const isSubmitting = activeSubmission.status === "saving";
+  const isSubmitted = activeSubmission.status === "done";
+  const submitFailed = activeSubmission.status === "failed";
 
   useEffect(() => {
     if (!import.meta.env.VITE_API_URL) return undefined;
@@ -66,7 +91,12 @@ function HelpContact() {
 
         if (isMounted) {
           setUser(nextUser);
-          setForm((current) => ({
+          setContactForm((current) => ({
+            ...current,
+            name: nextUser.name,
+            email: nextUser.email,
+          }));
+          setIssueForm((current) => ({
             ...current,
             name: nextUser.name,
             email: nextUser.email,
@@ -84,9 +114,17 @@ function HelpContact() {
 
   function handleFieldChange(event) {
     const { name, value } = event.target;
-    setForm((current) => ({ ...current, [name]: value }));
-    setErrors((current) => ({ ...current, [name]: "" }));
-    if (submitFailed) resetSubmission();
+
+    if (isIssueReport) {
+      setIssueForm((current) => ({ ...current, [name]: value }));
+      setIssueErrors((current) => ({ ...current, [name]: "" }));
+      if (submitFailed) issueSubmission.reset();
+      return;
+    }
+
+    setContactForm((current) => ({ ...current, [name]: value }));
+    setContactErrors((current) => ({ ...current, [name]: "" }));
+    if (submitFailed) contactSubmission.reset();
   }
 
   async function handleCopyEmail() {
@@ -101,29 +139,53 @@ function HelpContact() {
   function handleSubmit(event) {
     event.preventDefault();
 
-    const formErrors = validateForm(form);
-    setErrors(formErrors);
+    const formErrors = isIssueReport
+      ? validateIssueForm(issueForm)
+      : validateContactForm(contactForm);
+    const fieldOrder = isIssueReport
+      ? ["name", "email", "details"]
+      : ["name", "email", "message"];
 
-    const firstInvalidField = FIELD_ORDER.find((field) => formErrors[field]);
+    if (isIssueReport) {
+      setIssueErrors(formErrors);
+    } else {
+      setContactErrors(formErrors);
+    }
+
+    const firstInvalidField = fieldOrder.find((field) => formErrors[field]);
     if (firstInvalidField) {
       document.getElementById(firstInvalidField)?.focus();
       return;
     }
 
     // No support API is available yet; use the shared mock action flow.
-    submitRequest();
+    activeSubmission.run();
   }
 
   function handleSampleDetails() {
-    setForm({ ...SAMPLE_DETAILS });
-    setErrors({});
-    resetSubmission();
+    if (isIssueReport) {
+      setIssueForm({ ...ISSUE_SAMPLE });
+      setIssueErrors({});
+      issueSubmission.reset();
+      return;
+    }
+
+    setContactForm({ ...CONTACT_SAMPLE });
+    setContactErrors({});
+    contactSubmission.reset();
   }
 
   function handleAnotherMessage() {
-    resetSubmission();
-    setErrors({});
-    setForm((current) => ({ ...current, message: "" }));
+    if (isIssueReport) {
+      issueSubmission.reset();
+      setIssueErrors({});
+      setIssueForm((current) => ({ ...current, details: "" }));
+      return;
+    }
+
+    contactSubmission.reset();
+    setContactErrors({});
+    setContactForm((current) => ({ ...current, message: "" }));
   }
 
   return (
@@ -221,27 +283,31 @@ function HelpContact() {
               className={styles.formPanel}
               id="support-form-panel"
               role="tabpanel"
-              aria-labelledby={activeTab === "contact" ? "contact-support-tab" : "report-issue-tab"}
+              aria-labelledby={isIssueReport ? "report-issue-tab" : "contact-support-tab"}
             >
               {isSubmitted && (
                 <div className={styles.successNotice} role="status">
-                  <h3 className={styles.successHeading}>Message sent</h3>
+                  <h3 className={styles.successHeading}>
+                    {isIssueReport ? "Issue reported" : "Message sent"}
+                  </h3>
                   <p className={styles.successText}>
-                    We&apos;ll follow up at {form.email}.
+                    We&apos;ll follow up at {activeForm.email}.
                   </p>
                 </div>
               )}
               {submitFailed && (
                 <p className={styles.submitError} role="alert">
-                  We couldn&apos;t send your message. Try again or email TeamUp
-                  directly.
+                  We couldn&apos;t send your {isIssueReport ? "report" : "message"}. Try again or
+                  email TeamUp directly.
                 </p>
               )}
               <h2 className={styles.formHeading} id="help-form-heading">
-                How can we help?
+                {isIssueReport ? "Tell us what went wrong" : "How can we help?"}
               </h2>
               <p className={styles.formDescription}>
-                Your name and email are filled in from your TeamUp account.
+                {isIssueReport
+                  ? "Include what you expected and what actually happened."
+                  : "Your name and email are filled in from your TeamUp account."}
               </p>
 
               <form className={styles.form} onSubmit={handleSubmit} noValidate>
@@ -250,10 +316,10 @@ function HelpContact() {
                     id="name"
                     label="Full Name"
                     name="name"
-                    value={form.name}
+                    value={activeForm.name}
                     onChange={handleFieldChange}
                     required
-                    error={errors.name}
+                    error={activeErrors.name}
                     autoComplete="name"
                     disabled={isSubmitting || isSubmitted}
                   />
@@ -262,29 +328,58 @@ function HelpContact() {
                     label="Email Address"
                     name="email"
                     type="email"
-                    value={form.email}
+                    value={activeForm.email}
                     onChange={handleFieldChange}
                     required
-                    error={errors.email}
+                    error={activeErrors.email}
                     autoComplete="email"
                     disabled={isSubmitting || isSubmitted}
                   />
                 </div>
 
-                <div className={styles.messageField}>
-                  <Textarea
-                    id="message"
-                    label="Message Body"
-                    name="message"
-                    value={isSubmitted ? "" : form.message}
-                    onChange={handleFieldChange}
-                    placeholder="Share what you need help with..."
-                    required
-                    error={errors.message}
-                    rows={3}
-                    disabled={isSubmitting || isSubmitted}
-                  />
-                </div>
+                {isIssueReport ? (
+                  <>
+                    <div className={styles.categoryField}>
+                      <Input
+                        id="category"
+                        label="Inquiry Category"
+                        name="category"
+                        value={issueForm.category}
+                        onChange={handleFieldChange}
+                        disabled={isSubmitting || isSubmitted}
+                      />
+                    </div>
+                    <div className={styles.messageField}>
+                      <Textarea
+                        id="details"
+                        label="Issue details"
+                        name="details"
+                        value={isSubmitted ? "" : issueForm.details}
+                        onChange={handleFieldChange}
+                        placeholder="What happened? Include steps to reproduce the issue."
+                        required
+                        error={issueErrors.details}
+                        rows={3}
+                        disabled={isSubmitting || isSubmitted}
+                      />
+                    </div>
+                  </>
+                ) : (
+                  <div className={styles.messageField}>
+                    <Textarea
+                      id="message"
+                      label="Message Body"
+                      name="message"
+                      value={isSubmitted ? "" : contactForm.message}
+                      onChange={handleFieldChange}
+                      placeholder="Share what you need help with..."
+                      required
+                      error={contactErrors.message}
+                      rows={3}
+                      disabled={isSubmitting || isSubmitted}
+                    />
+                  </div>
+                )}
 
                 <div className={styles.formActions}>
                   {isSubmitted ? (
@@ -293,7 +388,7 @@ function HelpContact() {
                     </Button>
                   ) : (
                     <>
-                      {!form.message.trim() && (
+                      {!activeForm[isIssueReport ? "details" : "message"].trim() && (
                         <button
                           className={styles.sampleButton}
                           type="button"
@@ -307,7 +402,7 @@ function HelpContact() {
                         loading={isSubmitting}
                         loadingText="Submitting..."
                       >
-                        Submit
+                        {isIssueReport ? "Submit report" : "Submit"}
                       </Button>
                     </>
                   )}

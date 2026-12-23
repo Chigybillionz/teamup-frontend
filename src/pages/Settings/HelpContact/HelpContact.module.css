@@ -289,6 +289,31 @@
   margin-top: 12px;
 }
 
+.categoryField {
+  margin-top: 12px;
+}
+
+.categoryField > div {
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.categoryField input {
+  width: 100%;
+  height: 42px;
+  border-color: var(--color-border-control);
+  border-radius: var(--radius-control);
+  color: var(--color-navy);
+  font-size: 13px;
+}
+
+.categoryField input:disabled {
+  background: var(--color-card);
+  color: var(--color-navy);
+  cursor: default;
+  opacity: 1;
+}
+
 .messageField textarea {
   min-height: 66px;
   resize: vertical;
